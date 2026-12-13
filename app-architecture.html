@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>App Architecture — Tree Diagram</title>
+<style>
+  :root{
+    --bg:#0b1020;
+    --bg-2:#0f162e;
+    --panel:#121a33;
+    --panel-2:#0e1530;
+    --border:#1f2a4d;
+    --text:#e6ecff;
+    --muted:#8b95b8;
+    --accent:#7c9cff;
+    --accent-2:#5ee0c1;
+    --admin:#ff7ab6;
+    --customer:#7c9cff;
+    --worker:#ffb86b;
+    --backend:#5ee0c1;
+    --file:#c9d3ff;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:radial-gradient(1200px 600px at 10% -10%,#1b2350 0%,transparent 60%),radial-gradient(900px 500px at 110% 10%,#2a1740 0%,transparent 55%),var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif}
+  .wrap{max-width:1200px;margin:0 auto;padding:48px 24px 80px}
+  .header{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-bottom:32px}
+  .title{font-size:34px;font-weight:800;letter-spacing:-0.5px;margin:0 0 8px}
+  .subtitle{color:var(--muted);font-size:15px;margin:0;max-width:640px;line-height:1.5}
+  .badge{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid var(--border);border-radius:999px;background:rgba(255,255,255,0.03);font-size:12px;color:var(--muted);margin-bottom:14px}
+  .badge .dot{width:8px;height:8px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent-2))}
+  .actions{display:flex;gap:10px;flex-wrap:wrap}
+  .btn{appearance:none;border:1px solid var(--border);background:linear-gradient(180deg,#1a2348,#121a33);color:var(--text);padding:10px 16px;border-radius:10px;font-weight:600;font-size:13px;cursor:pointer;transition:transform .15s ease,border-color .15s ease}
+  .btn:hover{transform:translateY(-1px);border-color:#38457a}
+  .btn.primary{background:linear-gradient(135deg,#5468ff,#7c9cff);border-color:transparent;color:#0b1020}
+  .legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:18px 0 28px}
+  .chip{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--panel-2);font-size:13px;color:var(--muted)}
+  .chip .sq{width:10px;height:10px;border-radius:3px}
+  .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:18px}
+  .card{grid-column:span 12;background:linear-gradient(180deg,var(--panel),var(--panel-2));border:1px solid var(--border);border-radius:18px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,0.35)}
+  .card h3{margin:0 0 4px;font-size:16px;letter-spacing:.2px;display:flex;align-items:center;gap:10px}
+  .card p.desc{margin:0 0 14px;color:var(--muted);font-size:13px}
+  .pill{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;text-transform:uppercase;letter-spacing:.6px}
+  .pill.admin{background:rgba(255,122,182,.12);color:var(--admin);border:1px solid rgba(255,122,182,.3)}
+  .pill.customer{background:rgba(124,156,255,.12);color:var(--customer);border:1px solid rgba(124,156,255,.3)}
+  .pill.worker{background:rgba(255,184,107,.12);color:var(--worker);border:1px solid rgba(255,184,107,.3)}
+  .pill.backend{background:rgba(94,224,193,.12);color:var(--backend);border:1px solid rgba(94,224,193,.3)}
+  .pill.core{background:rgba(201,211,255,.10);color:#c9d3ff;border:1px solid rgba(201,211,255,.25)}
+
+  @media(min-width:900px){
+    .card.half{grid-column:span 6}
+    .card.third{grid-column:span 4}
+  }
+
+  /* Tree */
+  ul.tree, ul.tree ul{list-style:none;margin:0;padding-left:18px;position:relative}
+  ul.tree{padding-left:0}
+  ul.tree li{position:relative;padding:4px 0 4px 22px;font-size:13.5px;line-height:1.5}
+  ul.tree li::before{content:"";position:absolute;left:0;top:0;bottom:0;border-left:1px dashed rgba(255,255,255,.12)}
+  ul.tree li::after{content:"";position:absolute;left:0;top:16px;width:16px;border-top:1px dashed rgba(255,255,255,.12)}
+  ul.tree > li::before{display:none}
+  ul.tree > li::after{display:none}
+  ul.tree > li{padding-left:0}
+  ul.tree li:last-child::before{height:16px}
+
+  .node{display:inline-flex;align-items:center;gap:8px;padding:3px 10px;border-radius:8px;border:1px solid transparent;transition:background .15s}
+  .node:hover{background:rgba(255,255,255,.03);border-color:var(--border)}
+  .node .ic{width:14px;height:14px;display:inline-flex;align-items:center;justify-content:center;opacity:.9}
+  .folder{color:#fff;font-weight:600}
+  .folder.admin{color:var(--admin)}
+  .folder.customer{color:var(--customer)}
+  .folder.worker{color:var(--worker)}
+  .folder.backend{color:var(--backend)}
+  .file{color:var(--file)}
+  .comment{color:var(--muted);font-size:12px;margin-left:8px;font-style:italic}
+
+  .kv{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px}
+  .kv div{display:flex;justify-content:space-between;gap:8px;padding:10px 12px;background:rgba(255,255,255,.02);border:1px solid var(--border);border-radius:10px;font-size:13px}
+  .kv div span:last-child{color:var(--muted)}
+
+  footer{margin-top:36px;color:var(--muted);font-size:12px;text-align:center}
+  @media print{
+    body{background:#fff;color:#111}
+    .actions{display:none}
+    .card{box-shadow:none;background:#fff;border-color:#e5e7eb}
+    .comment,.subtitle,.chip,.kv div span:last-child{color:#555}
+    .folder,.file{color:#111}
+    ul.tree li::before,ul.tree li::after{border-color:#cbd5e1}
+  }
+</style>
+</head>
+<body>
+<div class="wrap" id="doc">
+  <div class="header">
+    <div>
+      <div class="badge"><span class="dot"></span> Architecture Overview</div>
+      <h1 class="title">App Structure & Tree Diagram</h1>
+      <p class="subtitle">A visual map of the project — role-based routing, backend services, shared contexts, and supporting modules.</p>
+    </div>
+    <div class="actions">
+      <button class="btn" onclick="window.print()">Print</button>
+      <button class="btn primary" onclick="downloadHTML()">Download .html</button>
+    </div>
+  </div>
+
+  <div class="legend">
+    <div class="chip"><span class="sq" style="background:var(--admin)"></span> Admin routes</div>
+    <div class="chip"><span class="sq" style="background:var(--customer)"></span> Customer routes</div>
+    <div class="chip"><span class="sq" style="background:var(--worker)"></span> Worker routes</div>
+    <div class="chip"><span class="sq" style="background:var(--backend)"></span> Backend (Hono + tRPC)</div>
+    <div class="chip"><span class="sq" style="background:#c9d3ff"></span> Shared / core</div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h3>📁 Project Root <span class="pill core">Monorepo</span></h3>
+      <p class="desc">Expo client + self-hosted backend.</p>
+      <ul class="tree">
+        <li><span class="node folder">rork-app/</span>
+          <ul>
+            <li><span class="node file">rork.json</span></li>
+            <li><span class="node folder">expo/</span>
+              <ul>
+                <li><span class="node file">app.json</span> <span class="comment">Expo config</span></li>
+                <li><span class="node file">package.json</span></li>
+                <li><span class="node file">tsconfig.json</span></li>
+                <li><span class="node file">babel.config.js</span></li>
+                <li><span class="node file">metro.config.js</span></li>
+                <li><span class="node file">eslint.config.js</span></li>
+              </ul>
+            </li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3>🧭 app/ <span class="pill core">Expo Router</span></h3>
+      <p class="desc">File-based routing with three role-scoped groups and shared auth screens.</p>
+      <ul class="tree">
+        <li><span class="node folder">app/</span>
+          <ul>
+            <li><span class="node file">_layout.tsx</span> <span class="comment">Root layout</span></li>
+            <li><span class="node file">index.tsx</span> <span class="comment">Entry / redirect</span></li>
+            <li><span class="node file">login.tsx</span></li>
+            <li><span class="node file">register.tsx</span></li>
+            <li><span class="node file">forgot-password.tsx</span></li>
+            <li><span class="node file">modal.tsx</span></li>
+            <li><span class="node file">+not-found.tsx</span></li>
+            <li><span class="node file">+native-intent.tsx</span></li>
+
+            <li><span class="node folder admin">(admin)/</span> <span class="pill admin">Admin</span>
+              <ul>
+                <li><span class="node file">_layout.tsx</span></li>
+                <li><span class="node folder admin">dashboard/</span> <span class="comment">index</span></li>
+                <li><span class="node folder admin">users/</span> <span class="comment">index</span></li>
+                <li><span class="node folder admin">jobs/</span> <span class="comment">index, create</span></li>
+                <li><span class="node folder admin">quotes/</span> <span class="comment">index</span></li>
+                <li><span class="node folder admin">disputes/</span> <span class="comment">index</span></li>
+                <li><span class="node folder admin">finance/</span> <span class="comment">index</span></li>
+                <li><span class="node folder admin">audit/</span> <span class="comment">index</span></li>
+              </ul>
+            </li>
+
+            <li><span class="node folder customer">(customer)/</span> <span class="pill customer">Customer</span>
+              <ul>
+                <li><span class="node file">_layout.tsx</span></li>
+                <li><span class="node folder customer">home/</span> <span class="comment">index</span></li>
+                <li><span class="node folder customer">bookings/</span> <span class="comment">index, [bookingId], payment</span></li>
+                <li><span class="node folder customer">profile/</span> <span class="comment">index, notifications</span></li>
+              </ul>
+            </li>
+
+            <li><span class="node folder worker">(worker)/</span> <span class="pill worker">Worker</span>
+              <ul>
+                <li><span class="node file">_layout.tsx</span></li>
+                <li><span class="node folder worker">dashboard/</span> <span class="comment">index</span></li>
+                <li><span class="node folder worker">jobs/</span> <span class="comment">index, [jobId], route</span></li>
+                <li><span class="node folder worker">profile/</span> <span class="comment">index, notifications, documents, worksheet, completed-jobs</span></li>
+              </ul>
+            </li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+
+    <div class="card half">
+      <h3>🛰️ backend/ <span class="pill backend">Hono + tRPC</span></h3>
+      <p class="desc">Type-safe API layer, Neon Postgres (pooled), Resend for email.</p>
+      <ul class="tree">
+        <li><span class="node folder backend">backend/</span>
+          <ul>
+            <li><span class="node file">hono.ts</span></li>
+            <li><span class="node folder backend">db/</span>
+              <ul>
+                <li><span class="node file">index.ts</span> <span class="comment">Neon pooled</span></li>
+                <li><span class="node file">schema.ts</span></li>
+              </ul>
+            </li>
+            <li><span class="node folder backend">trpc/</span>
+              <ul>
+                <li><span class="node file">app-router.ts</span></li>
+                <li><span class="node file">create-context.ts</span></li>
+                <li><span class="node folder backend">routes/</span>
+                  <ul>
+                    <li><span class="node file">auth.ts</span></li>
+                    <li><span class="node file">admin.ts</span></li>
+                    <li><span class="node file">jobs.ts</span></li>
+                    <li><span class="node file">quote-requests.ts</span></li>
+                    <li><span class="node file">documents.ts</span></li>
+                    <li><span class="node file">notifications.ts</span></li>
+                    <li><span class="node file">reviews.ts</span></li>
+                    <li><span class="node file">finance.ts</span></li>
+                    <li><span class="node file">customer-finance.ts</span></li>
+                  </ul>
+                </li>
+              </ul>
+            </li>
+            <li><span class="node folder backend">utils/</span>
+              <ul>
+                <li><span class="node file">crypto.ts</span></li>
+                <li><span class="node file">email.ts</span> <span class="comment">Resend</span></li>
+              </ul>
+            </li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+
+    <div class="card half">
+      <h3>🧩 Shared Modules <span class="pill core">Core</span></h3>
+      <p class="desc">Contexts, constants, mocks, types and utility helpers used across the app.</p>
+      <ul class="tree">
+        <li><span class="node folder">components/</span>
+          <ul><li><span class="node file">SupportChatbot.tsx</span></li></ul>
+        </li>
+        <li><span class="node folder">contexts/</span>
+          <ul>
+            <li><span class="node file">AuthContext.tsx</span></li>
+            <li><span class="node file">JobSyncContext.tsx</span></li>
+          </ul>
+        </li>
+        <li><span class="node folder">lib/</span>
+          <ul><li><span class="node file">trpc.ts</span> <span class="comment">tRPC client</span></li></ul>
+        </li>
+        <li><span class="node folder">constants/</span>
+          <ul><li><span class="node file">colors.ts</span></li></ul>
+        </li>
+        <li><span class="node folder">mocks/</span>
+          <ul>
+            <li><span class="node file">bookings.ts</span></li>
+            <li><span class="node file">services.ts</span></li>
+          </ul>
+        </li>
+        <li><span class="node folder">types/</span>
+          <ul><li><span class="node file">index.ts</span></li></ul>
+        </li>
+        <li><span class="node folder">utils/</span>
+          <ul>
+            <li><span class="node file">imagePicker.ts</span></li>
+            <li><span class="node file">notifications.ts</span></li>
+          </ul>
+        </li>
+        <li><span class="node folder">assets/images/</span>
+          <ul>
+            <li><span class="node file">icon.png</span></li>
+            <li><span class="node file">adaptive-icon.png</span></li>
+            <li><span class="node file">splash-icon.png</span></li>
+            <li><span class="node file">favicon.png</span></li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+
+    <div class="card third">
+      <h3>👥 Roles</h3>
+      <p class="desc">Three isolated experiences gated by AuthContext.</p>
+      <div class="kv">
+        <div><span>Admin</span><span>7 sections</span></div>
+        <div><span>Customer</span><span>3 sections</span></div>
+        <div><span>Worker</span><span>3 sections</span></div>
+        <div><span>Auth</span><span>3 screens</span></div>
+      </div>
+    </div>
+
+    <div class="card third">
+      <h3>🗄️ Data Layer</h3>
+      <p class="desc">Server state + local contexts.</p>
+      <div class="kv">
+        <div><span>DB</span><span>Neon Postgres</span></div>
+        <div><span>Pooling</span><span>Enabled</span></div>
+        <div><span>API</span><span>tRPC / Hono</span></div>
+        <div><span>Email</span><span>Resend</span></div>
+      </div>
+    </div>
+
+    <div class="card third">
+      <h3>⚙️ Stack</h3>
+      <p class="desc">Runtime & tooling.</p>
+      <div class="kv">
+        <div><span>Client</span><span>Expo / RN</span></div>
+        <div><span>Router</span><span>Expo Router</span></div>
+        <div><span>State</span><span>Context + RQ</span></div>
+        <div><span>Lang</span><span>TypeScript</span></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>Generated for your app — tap <b>Download .html</b> to save a copy, or <b>Print</b> to export as PDF.</footer>
+</div>
+
+<script>
+  function downloadHTML(){
+    const html = '<!doctype html>' + document.documentElement.outerHTML;
+    const blob = new Blob([html], {type:'text/html'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'app-architecture.html';
+    document.body.appendChild(a); a.click();
+    setTimeout(()=>{URL.revokeObjectURL(url); a.remove();}, 100);
+  }
+</script>
+</body>
+</html>
